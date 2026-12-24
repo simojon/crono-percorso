@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CronoPercorsi" />
+  <meta name="theme-color" content="#0F172A" />
+  <title>CronoPercorsi GPS</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <link rel="stylesheet" href="https://unpkg.com" />
+  <style>
+    :root {
+      --bg-app: #0F172A;
+      --bg-card: #1E293B;
+      --bg-input: #0F172A;
+      --text-main: #F8FAFC;
+      --text-muted: #94A3B8;
+      --border: #334155;
+      --accent: #38BDF8;
+      --green: #10B981;
+      --red: #F43F5E;
+      --amber: #F59E0B;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: 90px;
+      user-select: none;
+    }
+
+    .hidden { display: none !important; }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .container { max-width: 460px; margin: 0 auto; }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.4px; }
+
+    .gps-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #1E293B;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .gps-pill.ok { color: var(--green); border-color: rgba(16, 185, 129, 0.4); }
+    .gps-pill.err { color: var(--red); border-color: rgba(244, 63, 94, 0.4); }
+
+    nav.tabs-bar {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #0B1120;
+      padding: 4px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 9px 4px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--bg-card);
+      color: var(--accent);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+
+    main { padding: 14px 16px; }
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+    }
+
+    .card-title { font-size: 16px; font-weight: 800; }
+    .card-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    /* Display Gigante Cronometro & Delta */
+    .chrono-box {
+      text-align: center;
+      padding: 18px 12px;
+      border-radius: 16px;
+      background: #0B1120;
+      border: 1px solid var(--border);
+      margin: 12px 0;
+    }
+
+    .chrono-time {
+      font-size: 44px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -1px;
+    }
+
+    .delta-banner {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 14px;
+      font-size: 26px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      background: #1E293B;
+      color: var(--text-muted);
+    }
+
+    .delta-banner.faster {
+      background: rgba(16, 185, 129, 0.2);
+      border: 2px solid var(--green);
+      color: #34D399;
+    }
+
+    .delta-banner.slower {
+      background: rgba(244, 63, 94, 0.2);
+      border: 2px solid var(--red);
+      color: #FB7185;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .metric-box {
+      background: #0B1120;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 6px;
+      text-align: center;
+    }
+
+    .metric-lbl { font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; }
+    .metric-val { font-size: 16px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    /* Mappa */
+    #map {
+      width: 100%;
+      height: 220px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      margin-top: 12px;
+      z-index: 1;
+    }
+
+    /* Form & Buttons */
+    .form-group { margin-top: 12px; }
+    label.field-lbl { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 5px; }
+
+    input, select {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      font-size: 16px;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    input:focus, select:focus { border-color: var(--accent); }
+
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 15px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 12px;
+      transition: transform 0.12s ease;
+    }
+
+    .btn:active { transform: scale(0.98); }
+    .btn-red { background: var(--red); color: #FFFFFF; }
+    .btn-green { background: var(--green); color: #052E16; }
+    .btn-blue { background: var(--accent); color: #082F49; }
+    .btn-ghost { background: #334155; color: #F8FAFC; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .btn-sec {
+      display: inline-block;
+      text-align: center;
+      background: #0F172A;
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    /* Lista Percorsi Salvati */
+    .route-item {
+      background: #0F172A;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .route-item:last-child { margin-bottom: 0; }
+
+    .route-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .route-name { font-size: 15px; font-weight: 800; color: #F8FAFC; }
+    .route-meta { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+
+    .badge-mode {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #1E293B;
+      color: var(--accent);
+      border: 1px solid var(--border);
+    }
+
+    .route-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .btn-race {
+      flex: 1;
+      background: var(--green);
+      color: #052E16;
+      border: none;
+      border-radius: 10px;
+      padding: 9px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-icon {
+      background: #1E293B;
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-radius: 10px;
+      padding: 0 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #38BDF8;
+      color: #082F49;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 10px 18px;
+      border-radius: 999px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      z-index: 50;
+      white-space: nowrap;
+    }
+
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="container">
+      <div class="header-top">
+        <div>
+          <h1>CronoPercorsi GPS</h1>
+          <p style="font-size: 11px; color: #94A3B8; margin-top: 2px;">Confronto tempi live su strada e rotaia</p>
+        </div>
+        <span id="gps-status" class="gps-pill">📡 GPS in attesa</span>
+      </div>
+
+      <nav class="tabs-bar">
+        <button onclick="switchTab('live')" id="tab-live" class="tab-btn active">🏁 Live / Registra</button>
+        <button onclick="switchTab('percorsi')" id="tab-percorsi" class="tab-btn">🗺️ Percorsi</button>
+        <button onclick="switchTab('storico')" id="tab-storico" class="tab-btn">🏆 Tentativi</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+
+      <!-- SCHEDA 1: LIVE / REGISTRA O SFIDA -->
+      <section id="view-live" class="stack">
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <h2 id="live-mode-title" class="card-title">Pronto a partire</h2>
+              <p id="live-mode-sub" class="card-sub">Registra un nuovo tragitto o sfida un record salvato</p>
+            </div>
+            <span id="wakelock-badge" style="font-size: 11px; color: #38BDF8; font-weight: 700;"></span>
+          </div>
+
+          <!-- Display Cronometro e Distacco -->
+          <div class="chrono-box">
+            <div id="chrono-display" class="chrono-time">00:00</div>
+            <div id="delta-display" class="delta-banner">Nessun confronto attivo</div>
+
+            <div class="metrics-grid">
+              <div class="metric-box">
+                <div class="metric-lbl">Velocità</div>
+                <div id="metric-speed" class="metric-val">0 km/h</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-lbl">Distanza</div>
+                <div id="metric-dist" class="metric-val">0.00 km</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-lbl">All'arrivo</div>
+                <div id="metric-rem" class="metric-val">--</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mappa Live -->
+          <div id="map"></div>
+
+          <!-- Controlli Avvio Registrazione -->
+          <div id="controls-idle">
+            <div class="form-group">
+              <label class="field-lbl">Mezzo di trasporto</label>
+              <select id="rec-mode">
+                <option value="car">🚗 Auto / Moto</option>
+                <option value="train">🚆 Treno</option>
+                <option value="bike">🚴 Bici / Corsa / Piedi</option>
+              </select>
+            </div>
+            <button onclick="startRecording()" class="btn btn-red">🔴 Registra Nuovo Percorso</button>
+          </div>
+
+          <!-- Controlli Durante Registrazione -->
+          <div id="controls-recording" class="hidden">
+            <div class="form-group">
+              <label class="field-lbl">Nome del percorso da salvare</label>
+              <input type="text" id="rec-name" placeholder="Es. Casa ➔ Lavoro, Treno Ancona..." />
+            </div>
+            <button onclick="stopAndSaveRecording()" class="btn btn-green">⏹️ Termina e Salva Percorso</button>
+            <button onclick="cancelSession()" class="btn btn-ghost">Annulla</button>
+          </div>
+
+          <!-- Controlli Durante Sfida Record -->
+          <div id="controls-racing" class="hidden">
+            <button onclick="finishRaceManually()" class="btn btn-blue">🏁 Segna Arrivo Ora</button>
+            <button onclick="cancelSession()" class="btn btn-ghost">Interrompi Confronto</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCHEDA 2: PERCORSI SALVATI -->
+      <section id="view-percorsi" class="stack hidden">
+        <div class="card">
+          <h2 class="card-title">I Tuoi Percorsi Salvati</h2>
+          <p class="card-sub" style="margin-bottom: 12px;">Premi "Sfida Record" prima di partire per il confronto live.</p>
+          <div id="routes-list"></div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title" style="font-size: 14px; margin-bottom: 10px;">Backup Completo Percorsi (JSON)</h3>
+          <div class="grid-2">
+            <button onclick="exportJSON()" class="btn-sec">⬇️ Esporta JSON</button>
+            <label class="btn-sec">
+              ⬆️ Importa JSON
+              <input type="file" accept=".json" class="hidden" onchange="importJSON(event)" />
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCHEDA 3: STORICO TENTATIVI -->
+      <section id="view-storico" class="stack hidden">
+        <div class="card">
+          <h2 class="card-title">Storico Tempi Registrati</h2>
+          <p class="card-sub" style="margin-bottom: 12px;">Confronto di tutte le percorrenze effettuate.</p>
+          <div id="attempts-list"></div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <div id="toast">Operazione completata</div>
+
+  <script src="https://unpkg.com"></script>
+  <script>
+    const STORAGE_KEY = "cronopercorsi_data_v1";
+
+    let appData = {
+      routes: [],   // { id, name, mode, bestTimeSec, totalDistKm, points: [{lat, lng, t}], createdAt }
+      attempts: []  // { id, routeId, routeName, mode, timeSec, deltaSec, dateISO }
+    };
+
+    let map = null;
+    let currentMarker = null;
+    let livePolyline = null;
+    let targetPolyline = null;
+
+    let sessionMode = "idle"; // "idle" | "recording" | "racing"
+    let watchId = null;
+    let timerInterval = null;
+    let startTimeMs = 0;
+    let recordedPoints = [];
+    let activeTargetRoute = null;
+    let wakeLock = null;
+
+    const MODE_INFO = {
+      car: { label: "Auto / Moto", icon: "🚗" },
+      train: { label: "Treno", icon: "🚆" },
+      bike: { label: "Bici / Piedi", icon: "🚴" }
+    };
+
+    function loadData() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.routes)) {
+            appData = {
+              routes: parsed.routes,
+              attempts: Array.isArray(parsed.attempts) ? parsed.attempts : []
+            };
+          }
+        } catch (e) {}
+      }
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      renderRoutes();
+      renderAttempts();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    function formatSeconds(sec) {
+      const s = Math.max(0, Math.round(sec));
+      const hrs = Math.floor(s / 3600);
+      const mins = Math.floor((s % 3600) / 60);
+      const secs = s % 60;
+      if (hrs > 0) {
+        return `${hrs}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      }
+      return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
+
+    function formatDelta(deltaSec) {
+      const sign = deltaSec <= 0 ? "-" : "+";
+      const abs = Math.abs(Math.round(deltaSec));
+      const mins = Math.floor(abs / 60);
+      const secs = abs % 60;
+      return `${sign}${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
+
+    // Formula Haversine: distanza in metri tra due coordinate GPS
+    function getDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    function computeTotalKm(points) {
+      let meters = 0;
+      for (let i = 1; i < points.length; i++) {
+        meters += getDistanceMeters(points[i - 1].lat, points[i - 1].lng, points[i].lat, points[i].lng);
+      }
+      return +(meters / 1000).toFixed(2);
+    }
+
+    // Wake Lock per tenere lo schermo attivo durante il tragitto
+    async function requestWakeLock() {
+      try {
+        if ("wakeLock" in navigator) {
+          wakeLock = await navigator.wakeLock.request("screen");
+          document.getElementById("wakelock-badge").textContent = "☀️ Schermo attivo";
+        }
+      } catch (e) {}
+    }
+
+    function releaseWakeLock() {
+      if (wakeLock) {
+        wakeLock.release().catch(() => {});
+        wakeLock = null;
+      }
+      document.getElementById("wakelock-badge").textContent = "";
+    }
+
+    function switchTab(tab) {
+      ["live", "percorsi", "storico"].forEach(t => {
+        document.getElementById(`view-${t}`).classList.add("hidden");
+        document.getElementById(`tab-${t}`).classList.remove("active");
+      });
+      document.getElementById(`view-${tab}`).classList.remove("hidden");
+      document.getElementById(`tab-${tab}`).classList.add("active");
+      if (tab === "live" && map) {
+        setTimeout(() => map.invalidateSize(), 150);
+      }
+    }
+
+    function initMap() {
+      // Centra inizialmente su Porto Recanati / Marche
+      map = L.map("map", { zoomControl: false }).setView([43.433, 13.665], 14);
+      L.tileLayer("https://{s}about:sanitized{z}/{x}/{y}{r}.png", {
+        attribution: "&copy; OpenStreetMap"
+      }).addTo(map);
+
+      livePolyline = L.polyline([], { color: "#38BDF8", weight: 5 }).addTo(map);
+      targetPolyline = L.polyline([], { color: "#94A3B8", weight: 4, dashArray: "6, 8" }).addTo(map);
+    }
+
+    function updatePositionUI(lat, lng, speedMs) {
+      const statusEl = document.getElementById("gps-status");
+      statusEl.textContent = "📡 GPS Attivo";
+      statusEl.className = "gps-pill ok";
+
+      const kmh = speedMs && speedMs > 0 ? Math.round(speedMs * 3.6) : 0;
+      document.getElementById("metric-speed").textContent = `${kmh} km/h`;
+
+      if (!currentMarker) {
+        currentMarker = L.circleMarker([lat, lng], {
+          radius: 8,
+          fillColor: "#38BDF8",
+          color: "#FFFFFF",
+          weight: 2,
+          fillOpacity: 1
+        }).addTo(map);
+        map.setView([lat, lng], 15);
+      } else {
+        currentMarker.setLatLng([lat, lng]);
+        if (sessionMode !== "idle") map.panTo([lat, lng]);
+      }
+    }
+
+    function startTrackingGPS() {
+      if (!("geolocation" in navigator)) {
+        showToast("GPS non supportato su questo dispositivo");
+        return;
+      }
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const { latitude, longitude, speed } = pos.coords;
+          updatePositionUI(latitude, longitude, speed);
+          handleGpsTick(latitude, longitude);
+        },
+        (err) => {
+          const statusEl = document.getElementById("gps-status");
+          statusEl.textContent = "⚠️ Attiva GPS";
+          statusEl.className = "gps-pill err";
+        },
+        { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+      );
+    }
+
+    function handleGpsTick(lat, lng) {
+      if (sessionMode === "idle") return;
+
+      const elapsedSec = (Date.now() - startTimeMs) / 1000;
+
+      if (sessionMode === "recording") {
+        const lastPt = recordedPoints[recordedPoints.length - 1];
+        // Salva un punto ogni almeno 10 metri (o il primissimo punto)
+        if (!lastPt || getDistanceMeters(lastPt.lat, lastPt.lng, lat, lng) >= 10) {
+          recordedPoints.push({ lat, lng, t: +elapsedSec.toFixed(1) });
+          livePolyline.setLatLngs(recordedPoints.map(p => [p.lat, p.lng]));
+          const km = computeTotalKm(recordedPoints);
+          document.getElementById("metric-dist").textContent = `${km.toFixed(2)} km`;
+        }
+      }
+
+      if (sessionMode === "racing" && activeTargetRoute) {
+        const pts = activeTargetRoute.points;
+        if (!pts || pts.length === 0) return;
+
+        // Trova il punto più vicino lungo la traccia salvata
+        let minDist = Infinity;
+        let closestIdx = 0;
+        for (let i = 0; i < pts.length; i++) {
+          const d = getDistanceMeters(lat, lng, pts[i].lat, pts[i].lng);
+          if (d < minDist) {
+            minDist = d;
+            closestIdx = i;
+          }
+        }
+
+        const refPoint = pts[closestIdx];
+        const deltaSec = elapsedSec - refPoint.t;
+
+        const deltaEl = document.getElementById("delta-display");
+        if (deltaSec <= 0) {
+          deltaEl.className = "delta-banner faster";
+          deltaEl.textContent = `${formatDelta(deltaSec)} PIÙ VELOCE`;
+        } else {
+          deltaEl.className = "delta-banner slower";
+          deltaEl.textContent = `${formatDelta(deltaSec)} PIÙ LENTO`;
+        }
+
+        // Distanza percorsa finora sul tracciato vs distanza mancante all'arrivo
+        const coveredKm = computeTotalKm(pts.slice(0, closestIdx + 1));
+        const remKm = Math.max(0, +(activeTargetRoute.totalDistKm - coveredKm).toFixed(2));
+        document.getElementById("metric-dist").textContent = `${coveredKm.toFixed(2)} km`;
+        document.getElementById("metric-rem").textContent = `${remKm.toFixed(2)} km`;
+
+        // Rilevamento automatico arrivo (entro 80m dalla fine dopo almeno il 60% del percorso)
+        const finalPt = pts[pts.length - 1];
+        const distToFinish = getDistanceMeters(lat, lng, finalPt.lat, finalPt.lng);
+        if (distToFinish <= 80 && closestIdx >= Math.floor(pts.length * 0.6) && elapsedSec > 15) {
+          completeRace(elapsedSec);
+        }
+      }
+    }
+
+    function startTimerUI() {
+      startTimeMs = Date.now();
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        const sec = (Date.now() - startTimeMs) / 1000;
+        document.getElementById("chrono-display").textContent = formatSeconds(sec);
+      }, 250);
+    }
+
+    function startRecording() {
+      sessionMode = "recording";
+      recordedPoints = [];
+      livePolyline.setLatLngs([]);
+      targetPolyline.setLatLngs([]);
+
+      document.getElementById("live-mode-title").textContent = "🔴 Registrazione in corso...";
+      document.getElementById("live-mode-sub").textContent = "Muoviti lungo il tragitto: il GPS salva i punti";
+      document.getElementById("delta-display").className = "delta-banner";
+      document.getElementById("delta-display").textContent = "Tracciamento punti attivo";
+      document.getElementById("metric-dist").textContent = "0.00 km";
+      document.getElementById("metric-rem").textContent = "--";
+
+      document.getElementById("controls-idle").classList.add("hidden");
+      document.getElementById("controls-recording").classList.remove("hidden");
+      document.getElementById("controls-racing").classList.add("hidden");
+
+      requestWakeLock();
+      startTimerUI();
+      startTrackingGPS();
+      showToast("Registrazione avviata!");
+    }
+
+    function stopAndSaveRecording() {
+      const totalSec = Math.round((Date.now() - startTimeMs) / 1000);
+      const nameInput = document.getElementById("rec-name").value.trim();
+      const mode = document.getElementById("rec-mode").value;
+
+      if (recordedPoints.length < 2) {
+        showToast("Spostati di almeno 20 metri per salvare un percorso!");
+        return;
+      }
+
+      const distKm = computeTotalKm(recordedPoints);
+      const routeName = nameInput || `Percorso ${formatDateShort()} (${distKm} km)`;
+
+      const newRoute = {
+        id: Date.now(),
+        name: routeName,
+        mode,
+        bestTimeSec: totalSec,
+        totalDistKm: distKm,
+        points: recordedPoints,
+        createdAt: new Date().toISOString()
+      };
+
+      appData.routes.unshift(newRoute);
+      appData.attempts.unshift({
+        id: Date.now() + 1,
+        routeId: newRoute.id,
+        routeName,
+        mode,
+        timeSec: totalSec,
+        deltaSec: 0,
+        dateISO: new Date().toISOString()
+      });
+
+      document.getElementById("rec-name").value = "";
+      saveData();
+      resetSessionUI();
+      showToast(`Salvato "${routeName}" (${formatSeconds(totalSec)})!`);
+      switchTab("percorsi");
+    }
+
+    function startRace(routeId) {
+      const route = appData.routes.find(r => r.id === routeId);
+      if (!route) return;
+
+      activeTargetRoute = route;
+      sessionMode = "racing";
+      livePolyline.setLatLngs([]);
+      targetPolyline.setLatLngs(route.points.map(p => [p.lat, p.lng]));
+
+      if (route.points.length > 0) {
+        map.fitBounds(targetPolyline.getBounds(), { padding: [20, 20] });
+      }
+
+      document.getElementById("live-mode-title").textContent = `🏁 ${route.name}`;
+      document.getElementById("live-mode-sub").textContent = `Record da battere: ${formatSeconds(route.bestTimeSec)} (${route.totalDistKm} km)`;
+      document.getElementById("delta-display").className = "delta-banner";
+      document.getElementById("delta-display").textContent = "00:00 IN LINEA";
+      document.getElementById("metric-dist").textContent = "0.00 km";
+      document.getElementById("metric-rem").textContent = `${route.totalDistKm.toFixed(2)} km`;
+
+      document.getElementById("controls-idle").classList.add("hidden");
+      document.getElementById("controls-recording").classList.add("hidden");
+      document.getElementById("controls-racing").classList.remove("hidden");
+
+      switchTab("live");
+      requestWakeLock();
+      startTimerUI();
+      startTrackingGPS();
+      showToast("Sfida avviata! Buon viaggio!");
+    }
+
+    function finishRaceManually() {
+      const elapsedSec = (Date.now() - startTimeMs) / 1000;
+      completeRace(elapsedSec);
+    }
+
+    function completeRace(elapsedSec) {
+      if (!activeTargetRoute) return;
+      const finalSec = Math.round(elapsedSec);
+      const deltaSec = finalSec - activeTargetRoute.bestTimeSec;
+
+      if (finalSec < activeTargetRoute.bestTimeSec) {
+        activeTargetRoute.bestTimeSec = finalSec;
+        showToast(`🏆 NUOVO RECORD! ${formatSeconds(finalSec)} (${formatDelta(deltaSec)})`);
+      } else {
+        showToast(`Arrivo: ${formatSeconds(finalSec)} (${formatDelta(deltaSec)})`);
+      }
+
+      appData.attempts.unshift({
+        id: Date.now(),
+        routeId: activeTargetRoute.id,
+        routeName: activeTargetRoute.name,
+        mode: activeTargetRoute.mode,
+        timeSec: finalSec,
+        deltaSec,
+        dateISO: new Date().toISOString()
+      });
+
+      saveData();
+      resetSessionUI();
+      switchTab("storico");
+    }
+
+    function cancelSession() {
+      resetSessionUI();
+      showToast("Sessione annullata");
+    }
+
+    function resetSessionUI() {
+      sessionMode = "idle";
+      activeTargetRoute = null;
+      recordedPoints = [];
+      clearInterval(timerInterval);
+      releaseWakeLock();
+
+      document.getElementById("chrono-display").textContent = "00:00";
+      document.getElementById("delta-display").className = "delta-banner";
+      document.getElementById("delta-display").textContent = "Nessun confronto attivo";
+      document.getElementById("live-mode-title").textContent = "Pronto a partire";
+      document.getElementById("live-mode-sub").textContent = "Registra un nuovo tragitto o sfida un record salvato";
+
+      document.getElementById("controls-idle").classList.remove("hidden");
+      document.getElementById("controls-recording").classList.add("hidden");
+      document.getElementById("controls-racing").classList.add("hidden");
+    }
+
+    function deleteRoute(id) {
+      appData.routes = appData.routes.filter(r => r.id !== id);
+      saveData();
+      showToast("Percorso eliminato");
+    }
+
+    function deleteAttempt(id) {
+      appData.attempts = appData.attempts.filter(a => a.id !== id);
+      saveData();
+      showToast("Tentativo eliminato");
+    }
+
+    function formatDateShort(isoStr) {
+      const d = isoStr ? new Date(isoStr) : new Date();
+      return d.toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" });
+    }
+
+    function renderRoutes() {
+      const container = document.getElementById("routes-list");
+      container.innerHTML = "";
+
+      if (appData.routes.length === 0) {
+        container.innerHTML = `<p style="text-align: center; font-size: 12px; color: #94A3B8; padding: 20px 0;">Nessun percorso salvato. Vai su "Live / Registra" per crearne uno!</p>`;
+        return;
+      }
+
+      appData.routes.forEach(r => {
+        const mInfo = MODE_INFO[r.mode] || MODE_INFO.car;
+        const item = document.createElement("div");
+        item.className = "route-item";
+        item.innerHTML = `
+          <div class="route-top">
+            <div>
+              <div class="route-name">${r.name}</div>
+              <div class="route-meta">Distanza: <strong>${r.totalDistKm} km</strong> • Record: <strong style="color: #10B981;">${formatSeconds(r.bestTimeSec)}</strong></div>
+            </div>
+            <span class="badge-mode">${mInfo.icon} ${mInfo.label}</span>
+          </div>
+          <div class="route-actions">
+            <button onclick="startRace(${r.id})" class="btn-race">🏁 Sfida Record</button>
+            <button onclick="deleteRoute(${r.id})" class="btn-icon" style="color: #F43F5E;" title="Elimina">✕</button>
+          </div>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    function renderAttempts() {
+      const container = document.getElementById("attempts-list");
+      container.innerHTML = "";
+
+      if (appData.attempts.length === 0) {
+        container.innerHTML = `<p style="text-align: center; font-size: 12px; color: #94A3B8; padding: 20px 0;">Nessun tentativo registrato.</p>`;
+        return;
+      }
+
+      appData.attempts.forEach(a => {
+        const mInfo = MODE_INFO[a.mode] || MODE_INFO.car;
+        const isFaster = a.deltaSec < 0;
+        const isBaseline = a.deltaSec === 0;
+        const deltaColor = isBaseline ? "#94A3B8" : (isFaster ? "#10B981" : "#F43F5E");
+        const deltaText = isBaseline ? "Primo tempo" : formatDelta(a.deltaSec);
+
+        const item = document.createElement("div");
+        item.className = "route-item";
+        item.style.display = "flex";
+        item.style.justifyContent = "space-between";
+        item.style.alignItems = "center";
+        item.innerHTML = `
+          <div>
+            <div style="font-size: 11px; color: #94A3B8;">${formatDateShort(a.dateISO)} • ${mInfo.icon} ${mInfo.label}</div>
+            <div class="route-name" style="font-size: 14px; margin-top: 2px;">${a.routeName}</div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="text-align: right;">
+              <div style="font-size: 15px; font-weight: 800;">${formatSeconds(a.timeSec)}</div>
+              <div style="font-size: 12px; font-weight: 800; color: ${deltaColor};">${deltaText}</div>
+            </div>
+            <button onclick="deleteAttempt(${a.id})" class="btn-icon" style="color: #F43F5E;">✕</button>
+          </div>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `backup_cronopercorsi_${new Date().toISOString().split("T")[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Backup JSON scaricato!");
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (imported && Array.isArray(imported.routes)) {
+            appData = {
+              routes: imported.routes,
+              attempts: Array.isArray(imported.attempts) ? imported.attempts : []
+            };
+            saveData();
+            showToast("Percorsi importati con successo!");
+          } else {
+            showToast("File JSON non valido");
+          }
+        } catch (err) {
+          showToast("Errore nella lettura del file");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      loadData();
+      initMap();
+      startTrackingGPS();
+      renderRoutes();
+      renderAttempts();
+    });
+  </script>
+</body>
+</html>
