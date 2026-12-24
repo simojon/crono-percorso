@@ -849,6 +849,24 @@
       document.getElementById("controls-racing").classList.add("hidden");
     }
 
+    function renameRoute(id) {
+      const route = appData.routes.find(r => r.id === id);
+      if (!route) return;
+      const nuovoNome = prompt("Nuovo nome per il percorso:", route.name);
+      if (nuovoNome === null) return;
+      const pulito = nuovoNome.trim();
+      if (!pulito) {
+        showToast("Il nome non può essere vuoto");
+        return;
+      }
+      route.name = pulito;
+      appData.attempts.forEach(a => {
+        if (a.routeId === id) a.routeName = pulito;
+      });
+      saveData();
+      showToast("Percorso rinominato!");
+    }
+
     function deleteRoute(id) {
       appData.routes = appData.routes.filter(r => r.id !== id);
       saveData();
@@ -889,6 +907,7 @@
           </div>
           <div class="route-actions">
             <button onclick="startRace(${r.id})" class="btn-race">🏁 Sfida Record</button>
+            <button onclick="renameRoute(${r.id})" class="btn-icon" title="Rinomina percorso">✏️</button>
             <button onclick="deleteRoute(${r.id})" class="btn-icon" style="color: #F43F5E;" title="Elimina">✕</button>
           </div>
         `;
