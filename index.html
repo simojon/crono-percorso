@@ -23,7 +23,6 @@
       --accent: #38BDF8;
       --green: #10B981;
       --red: #F43F5E;
-      --amber: #F59E0B;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -115,7 +114,6 @@
     .card-title { font-size: 16px; font-weight: 800; }
     .card-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 
-    /* Display Gigante Cronometro & Delta */
     .chrono-box {
       text-align: center;
       padding: 18px 12px;
@@ -136,7 +134,7 @@
       margin-top: 10px;
       padding: 12px;
       border-radius: 14px;
-      font-size: 26px;
+      font-size: 24px;
       font-weight: 900;
       font-variant-numeric: tabular-nums;
       background: #1E293B;
@@ -173,17 +171,16 @@
     .metric-lbl { font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; }
     .metric-val { font-size: 16px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
 
-    /* Mappa */
     #map {
       width: 100%;
-      height: 220px;
+      height: 210px;
       border-radius: 14px;
       border: 1px solid var(--border);
       margin-top: 12px;
+      background: #0B1120;
       z-index: 1;
     }
 
-    /* Form & Buttons */
     .form-group { margin-top: 12px; }
     label.field-lbl { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 5px; }
 
@@ -234,7 +231,6 @@
       width: 100%;
     }
 
-    /* Lista Percorsi Salvati */
     .route-item {
       background: #0F172A;
       border: 1px solid var(--border);
@@ -437,14 +433,12 @@
   </main>
 
   <div id="toast">Operazione completata</div>
-
-  <script src="https://unpkg.com"></script>
   <script>
     const STORAGE_KEY = "cronopercorsi_data_v1";
 
     let appData = {
-      routes: [],   // { id, name, mode, bestTimeSec, totalDistKm, points: [{lat, lng, t}], createdAt }
-      attempts: []  // { id, routeId, routeName, mode, timeSec, deltaSec, dateISO }
+      routes: [],
+      attempts: []
     };
 
     let map = null;
@@ -452,7 +446,7 @@
     let livePolyline = null;
     let targetPolyline = null;
 
-    let sessionMode = "idle"; // "idle" | "recording" | "racing"
+    let sessionMode = "idle";
     let watchId = null;
     let timerInterval = null;
     let startTimeMs = 0;
@@ -513,7 +507,6 @@
       return `${sign}${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
     }
 
-    // Formula Haversine: distanza in metri tra due coordinate GPS
     function getDistanceMeters(lat1, lon1, lat2, lon2) {
       const R = 6371000;
       const toRad = (deg) => (deg * Math.PI) / 180;
@@ -535,7 +528,6 @@
       return +(meters / 1000).toFixed(2);
     }
 
-    // Wake Lock per tenere lo schermo attivo durante il tragitto
     async function requestWakeLock() {
       try {
         if ("wakeLock" in navigator) {
@@ -565,15 +557,26 @@
       }
     }
 
-    function initMap() {
-      // Centra inizialmente su Porto Recanati / Marche
-      map = L.map("map", { zoomControl: false }).setView([43.433, 13.665], 14);
-      L.tileLayer("https://{s}about:sanitized{z}/{x}/{y}{r}.png", {
-        attribution: "&copy; OpenStreetMap"
-      }).addTo(map);
+    function loadLeafletAndInitMap() {
+      const css = document.createElement("link");
+      css.rel = "stylesheet";
+      css.href = "https://cloudflare.com";
+      document.head.appendChild(css);
 
-      livePolyline = L.polyline([], { color: "#38BDF8", weight: 5 }).addTo(map);
-      targetPolyline = L.polyline([], { color: "#94A3B8", weight: 4, dashArray: "6, 8" }).addTo(map);
+      const script = document.createElement("script");
+      script.src = "https://cloudflare.com";
+      script.onload = () => {
+        try {
+          map = L.map("map", { zoomControl: false }).setView([43.433, 13.665], 14);
+          L.tileLayer("https://{s}about:sanitized{z}/{x}/{y}{r}.png", {
+            attribution: "&copy; OpenStreetMap"
+          }).addTo(map);
+
+          livePolyline = L.polyline([], { color: "#38BDF8", weight: 5 }).addTo(map);
+          targetPolyline = L.polyline([], { color: "#94A3B8", weight: 4, dashArray: "6, 8" }).addTo(map);
+        } catch (e) {}
+      };
+      document.body.appendChild(script);
     }
 
     function updatePositionUI(lat, lng, speedMs) {
@@ -584,18 +587,20 @@
       const kmh = speedMs && speedMs > 0 ? Math.round(speedMs * 3.6) : 0;
       document.getElementById("metric-speed").textContent = `${kmh} km/h`;
 
-      if (!currentMarker) {
-        currentMarker = L.circleMarker([lat, lng], {
-          radius: 8,
-          fillColor: "#38BDF8",
-          color: "#FFFFFF",
-          weight: 2,
-          fillOpacity: 1
-        }).addTo(map);
-        map.setView([lat, lng], 15);
-      } else {
-        currentMarker.setLatLng([lat, lng]);
-        if (sessionMode !== "idle") map.panTo([lat, lng]);
+      if (map && typeof L !== "undefined") {
+        if (!currentMarker) {
+          currentMarker = L.circleMarker([lat, lng], {
+            radius: 8,
+            fillColor: "#38BDF8",
+            color: "#FFFFFF",
+            weight: 2,
+            fillOpacity: 1
+          }).addTo(map);
+          map.setView([lat, lng], 15);
+        } else {
+          currentMarker.setLatLng([lat, lng]);
+          if (sessionMode !== "idle") map.panTo([lat, lng]);
+        }
       }
     }
 
@@ -606,6 +611,15 @@
       }
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
 
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          updatePositionUI(pos.coords.latitude, pos.coords.longitude, pos.coords.speed);
+          handleGpsTick(pos.coords.latitude, pos.coords.longitude);
+        },
+        () => {},
+        { enableHighAccuracy: false, timeout: 5000 }
+      );
+
       watchId = navigator.geolocation.watchPosition(
         (pos) => {
           const { latitude, longitude, speed } = pos.coords;
@@ -614,10 +628,10 @@
         },
         (err) => {
           const statusEl = document.getElementById("gps-status");
-          statusEl.textContent = "⚠️ Attiva GPS";
+          statusEl.textContent = err.code === 1 ? "🚫 Permesso GPS negato" : "📡 Ricerca GPS...";
           statusEl.className = "gps-pill err";
         },
-        { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }
       );
     }
 
@@ -628,10 +642,9 @@
 
       if (sessionMode === "recording") {
         const lastPt = recordedPoints[recordedPoints.length - 1];
-        // Salva un punto ogni almeno 10 metri (o il primissimo punto)
         if (!lastPt || getDistanceMeters(lastPt.lat, lastPt.lng, lat, lng) >= 10) {
           recordedPoints.push({ lat, lng, t: +elapsedSec.toFixed(1) });
-          livePolyline.setLatLngs(recordedPoints.map(p => [p.lat, p.lng]));
+          if (livePolyline) livePolyline.setLatLngs(recordedPoints.map(p => [p.lat, p.lng]));
           const km = computeTotalKm(recordedPoints);
           document.getElementById("metric-dist").textContent = `${km.toFixed(2)} km`;
         }
@@ -641,7 +654,6 @@
         const pts = activeTargetRoute.points;
         if (!pts || pts.length === 0) return;
 
-        // Trova il punto più vicino lungo la traccia salvata
         let minDist = Infinity;
         let closestIdx = 0;
         for (let i = 0; i < pts.length; i++) {
@@ -664,13 +676,11 @@
           deltaEl.textContent = `${formatDelta(deltaSec)} PIÙ LENTO`;
         }
 
-        // Distanza percorsa finora sul tracciato vs distanza mancante all'arrivo
         const coveredKm = computeTotalKm(pts.slice(0, closestIdx + 1));
         const remKm = Math.max(0, +(activeTargetRoute.totalDistKm - coveredKm).toFixed(2));
         document.getElementById("metric-dist").textContent = `${coveredKm.toFixed(2)} km`;
         document.getElementById("metric-rem").textContent = `${remKm.toFixed(2)} km`;
 
-        // Rilevamento automatico arrivo (entro 80m dalla fine dopo almeno il 60% del percorso)
         const finalPt = pts[pts.length - 1];
         const distToFinish = getDistanceMeters(lat, lng, finalPt.lat, finalPt.lng);
         if (distToFinish <= 80 && closestIdx >= Math.floor(pts.length * 0.6) && elapsedSec > 15) {
@@ -691,8 +701,8 @@
     function startRecording() {
       sessionMode = "recording";
       recordedPoints = [];
-      livePolyline.setLatLngs([]);
-      targetPolyline.setLatLngs([]);
+      if (livePolyline) livePolyline.setLatLngs([]);
+      if (targetPolyline) targetPolyline.setLatLngs([]);
 
       document.getElementById("live-mode-title").textContent = "🔴 Registrazione in corso...";
       document.getElementById("live-mode-sub").textContent = "Muoviti lungo il tragitto: il GPS salva i punti";
@@ -758,11 +768,12 @@
 
       activeTargetRoute = route;
       sessionMode = "racing";
-      livePolyline.setLatLngs([]);
-      targetPolyline.setLatLngs(route.points.map(p => [p.lat, p.lng]));
-
-      if (route.points.length > 0) {
-        map.fitBounds(targetPolyline.getBounds(), { padding: [20, 20] });
+      if (livePolyline) livePolyline.setLatLngs([]);
+      if (targetPolyline) {
+        targetPolyline.setLatLngs(route.points.map(p => [p.lat, p.lng]));
+        if (map && route.points.length > 0) {
+          map.fitBounds(targetPolyline.getBounds(), { padding: [20, 20] });
+        }
       }
 
       document.getElementById("live-mode-title").textContent = `🏁 ${route.name}`;
@@ -960,7 +971,7 @@
 
     window.addEventListener("DOMContentLoaded", () => {
       loadData();
-      initMap();
+      loadLeafletAndInitMap();
       startTrackingGPS();
       renderRoutes();
       renderAttempts();
